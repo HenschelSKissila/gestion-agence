@@ -1,22 +1,40 @@
-# Anti-pause Supabase (seconde sécurité, indépendante de Netlify) :
-# une petite lecture dans la base deux fois par semaine suffit à garder le projet actif.
+# Anti-pause Supabase : un projet gratuit est mis en pause après 7 jours sans activité.
+# Ce script fait chaque jour une petite lecture dans la base (aucune donnée n'est renvoyée :
+# les règles d'accès masquent tout à un visiteur non connecté).
+#
+# GitHub désactive les tâches planifiées d'un dépôt resté 60 jours sans activité. La seconde
+# étape réactive ce workflow à chaque passage, ce qui remet ce délai à zéro : le script tourne
+# indéfiniment, même si personne ne touche au dépôt.
 name: Supabase keepalive
 on:
   schedule:
-    - cron: '43 4 * * 1,4'
+    - cron: '43 4 * * *'
   workflow_dispatch:
-permissions: {}
+permissions:
+  actions: write
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Lecture dans Supabase
         env:
           SUPABASE_URL: https://cnmnqfeihfrwtixjjwpi.supabase.co
           SUPABASE_KEY: sb_publishable_iVoNU6d1oIc-O5g96gXtdA_nT9WPxj_
         run: |
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 \
-            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
-            "$SUPABASE_URL/rest/v1/comptes?select=id&limit=1")
-          echo "HTTP $code"
-          test "$code" = "200"
+          for essai in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
+              "$SUPABASE_URL/rest/v1/comptes?select=id&limit=1" || echo 000)
+            echo "Essai $essai : HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::Supabase ne répond pas (HTTP $code). Le projet est peut-être déjà en pause : relancez-le depuis le tableau de bord Supabase."
+          exit 1
+
+      - name: Garder ce workflow actif au-delà de 60 jours
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keepalive.yml/enable"

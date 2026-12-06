@@ -23,7 +23,7 @@ Le nom (« Gestion Agence ») et le logo sont livrés avec l’application : `sr
 ## Anti-pause Supabase
 Un projet Supabase gratuit est mis en pause après environ 7 jours sans activité. Deux mécanismes indépendants font une petite lecture dans la base :
 - `netlify/functions/keepalive.mjs` — fonction planifiée Netlify, tous les jours ;
-- `.github/workflows/keepalive.yml` — GitHub Actions, deux fois par semaine (GitHub désactive les tâches planifiées d’un dépôt resté 60 jours sans activité : la fonction Netlify reste alors seule).
+- `.github/workflows/keepalive.yml` — GitHub Actions, tous les jours. Il se réactive lui-même à chaque passage, ce qui contourne la désactivation automatique de GitHub après 60 jours sans activité. Historique des passages : onglet **Actions** du dépôt ; lancement manuel possible avec « Run workflow ».
 
 ## Synchronisation et hors ligne
 - Paramètres et dossiers sont stockés par agence dans Supabase et partagés entre les appareils et avec l’associé invité (lecture seule ou modification).
